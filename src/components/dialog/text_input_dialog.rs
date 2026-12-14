@@ -92,7 +92,7 @@ pub fn TextInputDialogCore(
             entered_text.set(Some(String::default()));
 
             spawn(async move {
-                if let Some(text_input) = text_input.read().as_ref() {
+                if let Some(text_input) = text_input() {
                     _ = text_input.set_focus(true).await;
                 }
             });

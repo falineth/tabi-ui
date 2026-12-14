@@ -104,7 +104,7 @@ pub fn SelectNoneOption<T: Clone + PartialEq + 'static>(props: SelectNoneOptionP
     use_effect(move || {
         spawn(async move {
             if *active.read()
-                && let Some(option_element) = option_element.read().as_ref()
+                && let Some(option_element) = option_element()
             {
                 _ = option_element
                     .scroll_to_with_options(ScrollToOptions {

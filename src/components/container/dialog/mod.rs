@@ -269,9 +269,7 @@ pub fn FocusTrap(
     */
 
     async fn return_focus(main_element: Signal<Option<Rc<MountedData>>>) {
-        let main_element = main_element.read();
-
-        let Some(main_element) = main_element.as_ref() else {
+        let Some(main_element) = main_element() else {
             return;
         };
 

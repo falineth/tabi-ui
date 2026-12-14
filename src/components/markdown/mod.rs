@@ -1,0 +1,92 @@
+mod heading;
+mod span;
+mod table;
+
+use dioxus::prelude::*;
+pub use heading::*;
+pub use span::*;
+pub use table::*;
+
+use crate::markdown::{MarkdownBlock, ParsedBlock, parse_markdown};
+
+#[component]
+pub fn Markdown(
+    #[props(default)] markdown: ReadSignal<String>,
+    #[props(default)] class: String,
+) -> Element {
+    let text = markdown.read();
+
+    if text.is_empty() {
+        return rsx! {};
+    }
+
+    rsx! { div { class, {render_document(&text, 0)} } }
+}
+
+fn render_document(text: &str, depth: usize) -> Element {
+    if depth >= 32 {
+        return rsx! { "{text}" };
+    }
+
+    let blocks = parse_markdown(text);
+
+    rsx! {
+        for group in blocks.chunk_by(same_list) {
+            {render_group(group, depth)}
+        }
+    }
+}
+
+fn same_list(a: &ParsedBlock, b: &ParsedBlock) -> bool {
+    use MarkdownBlock::*;
+
+    matches!(
+        (&a.block, &b.block),
+        (OrderedListItem(..), OrderedListItem(..)) | (UnorderedListItem(..), UnorderedListItem(..))
+    )
+}
+
+fn render_group(group: &[ParsedBlock], depth: usize) -> Element {
+    use MarkdownBlock::*;
+
+    match &group[0].block {
+        BlankLine() => rsx! { br {} },
+        HorizontalRule() => rsx! { hr { class: "border-view-foregroundnormal/20" } },
+        Heading(level, text) => rsx! { HeadingBlock { level: *level, text: text.clone() } },
+        Paragraph(text) => rsx! { p { MarkdownSpan { text: text.clone() } } },
+        BlockQuote(content) => rsx! {
+            blockquote { class: "border-l-4 border-view-foregroundnormal/20 pl-4",
+                {render_document(content, depth + 1)}
+            }
+        },
+        Table(table) => rsx! { TableBlock { table: table.clone() } },
+        CodeBlock(lines) => rsx! {
+            pre { class: "rounded-sm p-2 bg-view-foregroundnormal/10 overflow-x-auto",
+                code { {lines.join("\n")} }
+            }
+        },
+        OrderedListItem(..) => rsx! {
+            ol { class: "list-decimal list-outside pl-5", {list_items(group, depth)} }
+        },
+        UnorderedListItem(..) => rsx! {
+            ul { class: "list-disc list-outside pl-5", {list_items(group, depth)} }
+        },
+    }
+}
+
+fn list_items(items: &[ParsedBlock], depth: usize) -> Element {
+    use MarkdownBlock::*;
+
+    rsx! {
+        for item in items {
+            if let OrderedListItem(text, nested) | UnorderedListItem(text, nested) = &item.block {
+                li {
+                    MarkdownSpan { text: text.clone() }
+                    if !nested.is_empty() {
+                        {render_document(nested, depth + 1)}
+                    }
+                }
+            }
+        }
+    }
+}
