@@ -107,7 +107,7 @@ pub fn Select<T: Clone + PartialEq + 'static>(props: SelectProps<T>) -> Element 
 
             menu_open.set(value);
 
-            if let Some(combo_element) = combo_element.read().as_ref() {
+            if let Some(combo_element) = combo_element() {
                 _ = combo_element.scroll_to(ScrollBehavior::Smooth).await;
             }
         });

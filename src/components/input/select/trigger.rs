@@ -81,7 +81,7 @@ pub fn SelectTrigger<T: Clone + PartialEq + 'static>(props: SelectTriggerProps) 
 
         if new_open_state && combo_element.read().is_some() && window_size.read().height > -1.0 {
             spawn(async move {
-                if let Some(combo_element) = combo_element.read().as_ref()
+                if let Some(combo_element) = combo_element()
                     && let Ok(rect) = combo_element.get_client_rect().await
                 {
                     let current_rect = *ctx.combo_rect.read();

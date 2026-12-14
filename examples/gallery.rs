@@ -8,6 +8,7 @@ const TAILWIND_CSS: Asset = asset!("../assets/tailwind.css");
 enum PageTypes {
     #[default]
     Button,
+    Markdown,
     TextInput,
     NumericInput,
     TextArea,
@@ -25,7 +26,7 @@ fn Pages() -> Element {
     let mut current_page = use_signal(PageTypes::default);
 
     rsx! {
-        div { class: "w-40 shrink-0 h-full flex flex-col p-1 gap-2 border-r bg-view-backgroundnormal border-view-foregroundnormal/20",
+        div { class: "w-40 shrink-0 h-full overflow-y-auto flex flex-col p-1 gap-2 border-r bg-view-backgroundnormal border-view-foregroundnormal/20",
             Toggle {
                 value: *current_page.read() == PageTypes::BusyOverlay,
                 on_value_change: move |_| current_page.set(PageTypes::BusyOverlay),
@@ -50,6 +51,11 @@ fn Pages() -> Element {
                 value: *current_page.read() == PageTypes::DropdownMenu,
                 on_value_change: move |_| current_page.set(PageTypes::DropdownMenu),
                 "Dropdown Menu"
+            }
+            Toggle {
+                value: *current_page.read() == PageTypes::Markdown,
+                on_value_change: move |_| current_page.set(PageTypes::Markdown),
+                "Markdown"
             }
             Toggle {
                 value: *current_page.read() == PageTypes::NumericInput,
@@ -82,7 +88,7 @@ fn Pages() -> Element {
                 "Toggle"
             }
         }
-        div { class: "grow flex flex-col h-full w-full",
+        div { class: "grow min-w-0 flex flex-col h-full w-full",
             {
                 match *current_page.read() {
                     PageTypes::Button => rsx! {
@@ -90,6 +96,9 @@ fn Pages() -> Element {
                     },
                     PageTypes::TextInput => rsx! {
                         TextInputPage {}
+                    },
+                    PageTypes::Markdown => rsx! {
+                        MarkdownPage {}
                     },
                     PageTypes::NumericInput => rsx! {
                         NumericInputPage {}
@@ -224,6 +233,61 @@ fn TextInputPage() -> Element {
                     initial_value: text_b,
                     on_value_change: move |value| text_b.set(value),
                     on_accept: move |value| toast.info(value),
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn MarkdownPage() -> Element {
+    let mut source = use_signal(|| {
+        r#"# Field notes
+
+The **first light** reached the *headland* at `06:15`.
+
+> A pair of gannets circled the reef.
+
+## Observations
+
+- Clear skies
+- Light winds
+
+| Time | Tide |
+| --- | --- |
+| 06:15 | Low |
+| 12:40 | High |
+
+## Next visit
+
+1) Check the tide chart.
+2) Pack the camera.
+
+```rust
+let location = "Cape Otway";
+```"#
+            .to_owned()
+    });
+
+    rsx! {
+        div {
+            class: "grid h-full min-h-0 gap-2 p-2",
+            grid_template_columns: "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))",
+            grid_auto_rows: "minmax(0, 1fr)",
+            div { class: "flex min-w-0 flex-col gap-2",
+                label { r#for: "markdown-source", "Markdown source" }
+                TextArea {
+                    id: "markdown-source",
+                    class: "min-h-0! grow font-mono overflow-auto",
+                    value: Some(source()),
+                    on_value_change: move |text| source.set(text),
+                }
+            }
+            div { class: "flex min-w-0 flex-col gap-2",
+                h1 { "Preview" }
+                Markdown {
+                    class: "grow overflow-auto rounded-sm border border-view-foregroundnormal/20 p-2",
+                    markdown: source,
                 }
             }
         }
