@@ -3,6 +3,8 @@ mod span;
 mod table;
 
 use dioxus::prelude::*;
+use dioxus_free_icons::Icon;
+use dioxus_free_icons::icons::md_toggle_icons::{MdCheckBox, MdCheckBoxOutlineBlank};
 pub use heading::*;
 pub use span::*;
 pub use table::*;
@@ -65,6 +67,22 @@ fn render_group(group: &[ParsedBlock], depth: usize) -> Element {
         CodeBlock(lines) => rsx! {
             pre { class: "rounded-sm p-2 bg-view-foregroundnormal/10 overflow-x-auto",
                 code { {lines.join("\n")} }
+            }
+        },
+        CheckBox(checked, text) => rsx! {
+            p {
+                if *checked {
+                    Icon {
+                        class: "inline-block mr-1",
+                        icon: MdCheckBox
+                    }
+                } else {
+                    Icon {
+                        class: "inline-block mr-1",
+                        icon: MdCheckBoxOutlineBlank
+                    }
+                }
+                MarkdownSpan { text: text.clone() }
             }
         },
         OrderedListItem(..) => rsx! {
