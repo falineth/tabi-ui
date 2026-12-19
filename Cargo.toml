@@ -35,6 +35,7 @@ web-sys = { version = "=0.3.99", features = [
     "Window",
 ], optional = true }
 js-sys = { version = "=0.3.99", optional = true }
+rfd = { version = "0.17.2", default-features = false, features = ["xdg-portal"], optional = true }
 tokio = { version = "=1.54.1", features = ["time"], optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -47,6 +48,7 @@ desktop = [
     "dep:nanoid",
     "dep:dbus",
     "dep:dbus-tokio",
+    "dep:rfd",
     "dep:tokio",
 ]
 web = ["dioxus/web", "dep:nanoid-wasm", "dep:web-sys"]
