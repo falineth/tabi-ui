@@ -286,7 +286,7 @@ fn as_unordered_list(line: String, lines: &mut Vec<String>) -> Result<MarkdownBl
 fn as_ordered_list(line: String, lines: &mut Vec<String>) -> Result<MarkdownBlock, String> {
     let no_indenting = line.trim_start();
 
-    let content_indenting_level = 1 + line.len() - no_indenting.len();
+    let content_indenting_level = 2 + line.len() - no_indenting.len();
 
     let mut byte_iter = no_indenting.as_bytes().iter().copied();
 
