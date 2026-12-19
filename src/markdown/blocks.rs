@@ -23,6 +23,7 @@ pub enum MarkdownBlock {
     Heading(u8, String),
     BlankLine(),
     HorizontalRule(),
+    CheckBox(bool, String),
     UnorderedListItem(String, String),
     OrderedListItem(String, String),
     BlockQuote(String),
@@ -33,6 +34,7 @@ pub enum MarkdownBlock {
 
 pub fn read_next_block(line: String, lines: &mut Vec<String>) -> MarkdownBlock {
     as_blank_line(line)
+        .or_else(as_checkbox)
         .or_else(|line| as_unordered_list(line, lines))
         .or_else(|line| as_heading_block(line, lines))
         .or_else(|line| as_table_block(line, lines))
@@ -198,6 +200,32 @@ fn as_horizontal_rule(line: String) -> Result<MarkdownBlock, String> {
     }
 
     Err(line)
+}
+
+fn as_checkbox(line: String) -> Result<MarkdownBlock, String> {
+    let no_indenting = line.trim_start();
+
+    if no_indenting == "- [ ]" {
+        return Ok(MarkdownBlock::CheckBox(false, String::default()));
+    }
+
+    if let Some(text) = no_indenting.strip_prefix("- [ ] ") {
+        return Ok(MarkdownBlock::CheckBox(false, text.to_string()));
+    }
+
+    if matches!(no_indenting, "- [x]" | "- [X]") {
+        return Ok(MarkdownBlock::CheckBox(true, String::default()));
+    }
+
+    if let Some(text) = no_indenting.strip_prefix("- [x] ") {
+        return Ok(MarkdownBlock::CheckBox(true, text.to_string()));
+    }
+
+    if let Some(text) = no_indenting.strip_prefix("- [X] ") {
+        return Ok(MarkdownBlock::CheckBox(true, text.to_string()));
+    }
+
+    return Err(line);
 }
 
 fn as_unordered_list(line: String, lines: &mut Vec<String>) -> Result<MarkdownBlock, String> {

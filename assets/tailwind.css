@@ -327,6 +327,9 @@
   .m-1 {
     margin: var(--spacing);
   }
+  .mr-1 {
+    margin-right: var(--spacing);
+  }
   .ml-auto {
     margin-left: auto;
   }
