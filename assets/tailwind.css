@@ -964,6 +964,9 @@
   .text-secondary-foreground {
     color: var(--secondary-foreground);
   }
+  .text-view-foregroundinactive {
+    color: var(--color-view-foregroundinactive);
+  }
   .text-view-foregroundnormal {
     color: var(--color-view-foregroundnormal);
   }

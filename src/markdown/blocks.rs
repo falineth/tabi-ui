@@ -29,7 +29,7 @@ pub enum MarkdownBlock {
     BlockQuote(String),
     Paragraph(String),
     Table(Vec<TableAlignment>, Vec<Vec<String>>),
-    CodeBlock(Vec<String>),
+    CodeBlock(Option<String>, Vec<String>),
 }
 
 pub fn read_next_block(line: String, lines: &mut Vec<String>) -> MarkdownBlock {
@@ -367,9 +367,14 @@ fn as_blockquote(line: String, lines: &mut Vec<String>) -> Result<MarkdownBlock,
 }
 
 fn as_codeblock(line: String, lines: &mut Vec<String>) -> Result<MarkdownBlock, String> {
-    if !line.trim_start().starts_with("```") {
+    let Some(info) = line.trim_start().strip_prefix("```") else {
         return Err(line);
-    }
+    };
+
+    let language = match info.trim_start_matches('`') {
+        "" => None,
+        text => Some(text.to_string()),
+    };
 
     let mut code_lines: Vec<String> = Vec::default();
 
@@ -381,5 +386,5 @@ fn as_codeblock(line: String, lines: &mut Vec<String>) -> Result<MarkdownBlock, 
         code_lines.push(next_line);
     }
 
-    Ok(MarkdownBlock::CodeBlock(code_lines))
+    Ok(MarkdownBlock::CodeBlock(language, code_lines))
 }
