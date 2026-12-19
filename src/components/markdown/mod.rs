@@ -59,7 +59,9 @@ fn render_group(group: &[ParsedBlock], depth: usize) -> Element {
                 {render_document(content, depth + 1)}
             }
         },
-        Table(table) => rsx! { TableBlock { table: table.clone() } },
+        Table(alignment, table) => {
+            rsx! { TableBlock { table: table.clone(),alignment: alignment.clone() } }
+        }
         CodeBlock(lines) => rsx! {
             pre { class: "rounded-sm p-2 bg-view-foregroundnormal/10 overflow-x-auto",
                 code { {lines.join("\n")} }
