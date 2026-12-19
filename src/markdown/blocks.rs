@@ -31,79 +31,75 @@ pub enum MarkdownBlock {
     CodeBlock(Vec<String>),
 }
 
-pub(super) fn read_next_block(line: String, lines: &mut Vec<String>) -> MarkdownBlock {
-    // Each recognizer passes unmatched text on to the next one.
-    match as_blank_line(line)
-        .and_then(|line| as_unordered_list(line, lines))
-        .and_then(|line| as_heading_block(line, lines))
-        .and_then(|line| as_table_block(line, lines))
-        .and_then(as_horizontal_rule)
-        .and_then(|line| as_blockquote(line, lines))
-        .and_then(|line| as_ordered_list(line, lines))
-        .and_then(|line| as_codeblock(line, lines))
-    {
-        Ok(text) => MarkdownBlock::Paragraph(text),
-        Err(block) => block,
-    }
+pub fn read_next_block(line: String, lines: &mut Vec<String>) -> MarkdownBlock {
+    as_blank_line(line)
+        .or_else(|line| as_unordered_list(line, lines))
+        .or_else(|line| as_heading_block(line, lines))
+        .or_else(|line| as_table_block(line, lines))
+        .or_else(as_horizontal_rule)
+        .or_else(|line| as_blockquote(line, lines))
+        .or_else(|line| as_ordered_list(line, lines))
+        .or_else(|line| as_codeblock(line, lines))
+        .unwrap_or_else(MarkdownBlock::Paragraph)
 }
 
-fn as_blank_line(line: String) -> Result<String, MarkdownBlock> {
+fn as_blank_line(line: String) -> Result<MarkdownBlock, String> {
     if line.is_empty() {
-        return Err(MarkdownBlock::BlankLine());
+        return Ok(MarkdownBlock::BlankLine());
     }
 
-    Ok(line)
+    Err(line)
 }
 
-fn as_heading_block(line: String, lines: &mut Vec<String>) -> Result<String, MarkdownBlock> {
+fn as_heading_block(line: String, lines: &mut Vec<String>) -> Result<MarkdownBlock, String> {
     if let Some(heading_text) = line.strip_prefix("# ") {
-        return Err(MarkdownBlock::Heading(1, heading_text.trim().to_string()));
+        return Ok(MarkdownBlock::Heading(1, heading_text.trim().to_string()));
     }
 
     if let Some(heading_text) = line.strip_prefix("## ") {
-        return Err(MarkdownBlock::Heading(2, heading_text.trim().to_string()));
+        return Ok(MarkdownBlock::Heading(2, heading_text.trim().to_string()));
     }
 
     if let Some(heading_text) = line.strip_prefix("### ") {
-        return Err(MarkdownBlock::Heading(3, heading_text.trim().to_string()));
+        return Ok(MarkdownBlock::Heading(3, heading_text.trim().to_string()));
     }
 
     if let Some(heading_text) = line.strip_prefix("#### ") {
-        return Err(MarkdownBlock::Heading(4, heading_text.trim().to_string()));
+        return Ok(MarkdownBlock::Heading(4, heading_text.trim().to_string()));
     }
 
     if let Some(heading_text) = line.strip_prefix("##### ") {
-        return Err(MarkdownBlock::Heading(5, heading_text.trim().to_string()));
+        return Ok(MarkdownBlock::Heading(5, heading_text.trim().to_string()));
     }
 
     if let Some(heading_text) = line.strip_prefix("###### ") {
-        return Err(MarkdownBlock::Heading(6, heading_text.trim().to_string()));
+        return Ok(MarkdownBlock::Heading(6, heading_text.trim().to_string()));
     }
 
     if let Some(next_line) = lines.pop() {
         if !next_line.is_empty() && next_line.as_bytes().iter().all(|&byte| byte == b'=') {
-            return Err(MarkdownBlock::Heading(1, line));
+            return Ok(MarkdownBlock::Heading(1, line));
         }
 
         if !next_line.is_empty() && next_line.as_bytes().iter().all(|&byte| byte == b'-') {
-            return Err(MarkdownBlock::Heading(2, line));
+            return Ok(MarkdownBlock::Heading(2, line));
         }
 
         lines.push(next_line);
     }
 
-    Ok(line)
+    Err(line)
 }
 
-fn as_table_block(line: String, lines: &mut Vec<String>) -> Result<String, MarkdownBlock> {
+fn as_table_block(line: String, lines: &mut Vec<String>) -> Result<MarkdownBlock, String> {
     if !line.starts_with("|") || !line.ends_with("|") {
-        return Ok(line);
+        return Err(line);
     }
 
     let pipe_count = line.as_bytes().iter().filter(|&&c| c == b'|').count();
 
     if pipe_count < 3 {
-        return Ok(line);
+        return Err(line);
     }
 
     let row = line
@@ -116,12 +112,12 @@ fn as_table_block(line: String, lines: &mut Vec<String>) -> Result<String, Markd
     let column_count = row.len();
 
     let Some(header_marker_line) = lines.pop() else {
-        return Ok(line);
+        return Err(line);
     };
 
     if !header_marker_line.starts_with("|") || !header_marker_line.ends_with("|") {
         lines.push(header_marker_line);
-        return Ok(line);
+        return Err(line);
     }
 
     if header_marker_line
@@ -132,7 +128,7 @@ fn as_table_block(line: String, lines: &mut Vec<String>) -> Result<String, Markd
         != column_count + 1
     {
         lines.push(header_marker_line);
-        return Ok(line);
+        return Err(line);
     }
 
     let alignment = header_marker_line
@@ -164,7 +160,7 @@ fn as_table_block(line: String, lines: &mut Vec<String>) -> Result<String, Markd
 
     let Some(alignment) = alignment else {
         lines.push(header_marker_line);
-        return Ok(line);
+        return Err(line);
     };
 
     let mut table_rows: Vec<Vec<String>> = Vec::default();
@@ -173,12 +169,12 @@ fn as_table_block(line: String, lines: &mut Vec<String>) -> Result<String, Markd
     while let Some(next_line) = lines.pop() {
         if !next_line.starts_with("|") || !next_line.ends_with("|") {
             lines.push(next_line);
-            return Err(MarkdownBlock::Table(alignment, table_rows));
+            return Ok(MarkdownBlock::Table(alignment, table_rows));
         }
 
         if next_line.as_bytes().iter().filter(|&&c| c == b'|').count() != column_count + 1 {
             lines.push(next_line);
-            return Err(MarkdownBlock::Table(alignment, table_rows));
+            return Ok(MarkdownBlock::Table(alignment, table_rows));
         }
 
         let next_row = next_line
@@ -190,25 +186,25 @@ fn as_table_block(line: String, lines: &mut Vec<String>) -> Result<String, Markd
         table_rows.push(next_row);
     }
 
-    Err(MarkdownBlock::Table(alignment, table_rows))
+    Ok(MarkdownBlock::Table(alignment, table_rows))
 }
 
-fn as_horizontal_rule(line: String) -> Result<String, MarkdownBlock> {
+fn as_horizontal_rule(line: String) -> Result<MarkdownBlock, String> {
     if line.len() > 2
         && (line.as_bytes().iter().all(|&byte| byte == b'-')
             || line.as_bytes().iter().all(|&byte| byte == b'*'))
     {
-        return Err(MarkdownBlock::HorizontalRule());
+        return Ok(MarkdownBlock::HorizontalRule());
     }
 
-    Ok(line)
+    Err(line)
 }
 
-fn as_unordered_list(line: String, lines: &mut Vec<String>) -> Result<String, MarkdownBlock> {
+fn as_unordered_list(line: String, lines: &mut Vec<String>) -> Result<MarkdownBlock, String> {
     let no_indenting = line.trim_start();
 
     if no_indenting == "-" {
-        return Err(MarkdownBlock::UnorderedListItem(
+        return Ok(MarkdownBlock::UnorderedListItem(
             String::default(),
             String::default(),
         ));
@@ -250,16 +246,16 @@ fn as_unordered_list(line: String, lines: &mut Vec<String>) -> Result<String, Ma
             nested_lines.push(next_line_content.to_string());
         }
 
-        return Err(MarkdownBlock::UnorderedListItem(
+        return Ok(MarkdownBlock::UnorderedListItem(
             text.to_string(),
             nested_lines.join("\n"),
         ));
     }
 
-    Ok(line)
+    Err(line)
 }
 
-fn as_ordered_list(line: String, lines: &mut Vec<String>) -> Result<String, MarkdownBlock> {
+fn as_ordered_list(line: String, lines: &mut Vec<String>) -> Result<MarkdownBlock, String> {
     let no_indenting = line.trim_start();
 
     let content_indenting_level = 1 + line.len() - no_indenting.len();
@@ -310,7 +306,7 @@ fn as_ordered_list(line: String, lines: &mut Vec<String>) -> Result<String, Mark
                     nested_lines.push(next_line_content.to_string());
                 }
 
-                return Err(MarkdownBlock::OrderedListItem(
+                return Ok(MarkdownBlock::OrderedListItem(
                     remaining_text,
                     nested_lines.join("\n"),
                 ));
@@ -320,12 +316,12 @@ fn as_ordered_list(line: String, lines: &mut Vec<String>) -> Result<String, Mark
         break;
     }
 
-    Ok(line)
+    Err(line)
 }
 
-fn as_blockquote(line: String, lines: &mut Vec<String>) -> Result<String, MarkdownBlock> {
+fn as_blockquote(line: String, lines: &mut Vec<String>) -> Result<MarkdownBlock, String> {
     let Some(text) = line.strip_prefix("> ") else {
-        return Ok(line);
+        return Err(line);
     };
 
     let mut quote_lines = vec![text.to_string()];
@@ -339,12 +335,12 @@ fn as_blockquote(line: String, lines: &mut Vec<String>) -> Result<String, Markdo
         quote_lines.push(next_quote_line.to_string());
     }
 
-    Err(MarkdownBlock::BlockQuote(quote_lines.join("\n")))
+    Ok(MarkdownBlock::BlockQuote(quote_lines.join("\n")))
 }
 
-fn as_codeblock(line: String, lines: &mut Vec<String>) -> Result<String, MarkdownBlock> {
+fn as_codeblock(line: String, lines: &mut Vec<String>) -> Result<MarkdownBlock, String> {
     if !line.trim_start().starts_with("```") {
-        return Ok(line);
+        return Err(line);
     }
 
     let mut code_lines: Vec<String> = Vec::default();
@@ -357,5 +353,5 @@ fn as_codeblock(line: String, lines: &mut Vec<String>) -> Result<String, Markdow
         code_lines.push(next_line);
     }
 
-    Err(MarkdownBlock::CodeBlock(code_lines))
+    Ok(MarkdownBlock::CodeBlock(code_lines))
 }
