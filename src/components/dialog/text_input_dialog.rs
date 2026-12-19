@@ -12,6 +12,7 @@ pub fn TextInputDialog(
     #[props(default)] disabled: ReadSignal<bool>,
 
     #[props(default)] title: ReadSignal<String>,
+    #[props(default)] default_value: ReadSignal<String>,
     #[props(default)] placeholder: ReadSignal<String>,
     #[props(default)] accept_text: ReadSignal<String>,
 
@@ -28,6 +29,7 @@ pub fn TextInputDialog(
             DialogContent {
                 TextInputDialogCore {
                     title,
+                    default_value,
                     placeholder,
                     accept_text,
                     on_accept_value,
@@ -40,6 +42,7 @@ pub fn TextInputDialog(
 #[component]
 pub fn TextInputDialogCore(
     #[props(default)] title: ReadSignal<String>,
+    #[props(default)] default_value: ReadSignal<String>,
     #[props(default)] placeholder: ReadSignal<String>,
     #[props(default)] accept_text: ReadSignal<String>,
 
@@ -51,7 +54,7 @@ pub fn TextInputDialogCore(
 
     */
 
-    let mut entered_text = use_signal(|| Some(String::default()));
+    let mut entered_text = use_signal(|| Some(default_value()));
 
     let mut error_message: Signal<Option<String>> = use_signal(Option::default);
 
@@ -89,7 +92,8 @@ pub fn TextInputDialogCore(
 
     use_effect(move || {
         if *dialog_context.open.read() {
-            entered_text.set(Some(String::default()));
+            entered_text.set(Some(default_value.peek().clone()));
+            error_message.set(None);
 
             spawn(async move {
                 if let Some(text_input) = text_input() {
