@@ -1,7 +1,7 @@
 //! Markdown parsing independent of Dioxus. For a complete document view,
 //! use [`Markdown`](crate::components::Markdown).
 
-mod blocks;
+pub mod blocks;
 mod span;
 
 use std::ops::Range;
@@ -49,7 +49,7 @@ mod tests {
             [0..2, 2..5, 5..8, 8..9]
         );
         assert!(matches!(blocks[0].block, MarkdownBlock::Heading(1, _)));
-        assert!(matches!(blocks[1].block, MarkdownBlock::Table(_)));
+        assert!(matches!(blocks[1].block, MarkdownBlock::Table(_, _)));
         assert_eq!(
             blocks[2].block,
             MarkdownBlock::CodeBlock(vec!["# literal".into()])

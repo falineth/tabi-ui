@@ -1,9 +1,10 @@
 use dioxus::prelude::*;
 
 use super::MarkdownSpan;
+use crate::markdown::blocks::TableAlignment;
 
 #[component]
-pub fn TableBlock(table: Vec<Vec<String>>) -> Element {
+pub fn TableBlock(table: Vec<Vec<String>>, alignment: Vec<TableAlignment>) -> Element {
     let Some((header, rows)) = table.split_first() else {
         return rsx! {};
     };
@@ -12,8 +13,11 @@ pub fn TableBlock(table: Vec<Vec<String>>) -> Element {
         table {
             thead {
                 tr {
-                    for cell in header {
-                        th { class: "border border-view-foregroundnormal/20 p-1",
+                    for (index , cell) in header.iter().enumerate() {
+                        th {
+                            class: "border border-view-foregroundnormal/20 p-1",
+                            class: "data-[alignment=left]:text-left data-[alignment=right]:text-right",
+                            "data-alignment": "{alignment.get(index).cloned().unwrap_or_default()}",
                             MarkdownSpan { text: cell.clone() }
                         }
                     }
@@ -22,8 +26,11 @@ pub fn TableBlock(table: Vec<Vec<String>>) -> Element {
             tbody {
                 for row in rows {
                     tr {
-                        for cell in row {
-                            td { class: "border border-view-foregroundnormal/20 p-1",
+                        for (index , cell) in row.iter().enumerate() {
+                            td {
+                                class: "border border-view-foregroundnormal/20 p-1",
+                                class: "data-[alignment=right]:text-right data-[alignment=center]:text-center",
+                                "data-alignment": "{alignment.get(index).cloned().unwrap_or_default()}",
                                 MarkdownSpan { text: cell.clone() }
                             }
                         }

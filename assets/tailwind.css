@@ -1421,6 +1421,15 @@
   .data-placeholder\:text-button-foregroundinactive[data-placeholder] {
     color: var(--color-button-foregroundinactive);
   }
+  .data-\[alignment\=center\]\:text-center[data-alignment="center"] {
+    text-align: center;
+  }
+  .data-\[alignment\=left\]\:text-left[data-alignment="left"] {
+    text-align: left;
+  }
+  .data-\[alignment\=right\]\:text-right[data-alignment="right"] {
+    text-align: right;
+  }
   .data-\[closing\=true\]\:opacity-0[data-closing="true"] {
     opacity: 0%;
   }

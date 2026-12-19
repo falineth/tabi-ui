@@ -1,3 +1,23 @@
+use std::fmt::Display;
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum TableAlignment {
+    Left,
+    Center,
+    #[default]
+    Right,
+}
+
+impl Display for TableAlignment {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Left => "left".fmt(f),
+            Self::Center => "center".fmt(f),
+            Self::Right => "right".fmt(f),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum MarkdownBlock {
     Heading(u8, String),
@@ -7,7 +27,7 @@ pub enum MarkdownBlock {
     OrderedListItem(String, String),
     BlockQuote(String),
     Paragraph(String),
-    Table(Vec<Vec<String>>),
+    Table(Vec<TableAlignment>, Vec<Vec<String>>),
     CodeBlock(Vec<String>),
 }
 
@@ -115,19 +135,37 @@ fn as_table_block(line: String, lines: &mut Vec<String>) -> Result<String, Markd
         return Ok(line);
     }
 
-    if !header_marker_line
+    let alignment = header_marker_line
         .split("|")
         .skip(1)
         .take(column_count)
-        .all(|cell| {
+        .map(|cell| {
             let bytes = cell.trim().as_bytes();
-            (bytes.first() == Some(&b'-') || bytes.first() == Some(&b':'))
-                && bytes.iter().skip(1).all(|&byte| byte == b'-')
+
+            let start = *bytes.first()?;
+
+            let end = *bytes.last()?;
+
+            if !bytes.iter().all(|&byte| matches!(byte, b'-' | b':')) {
+                return None;
+            }
+
+            if start == b':' && end == b':' {
+                return Some(TableAlignment::Center);
+            }
+
+            if end == b':' {
+                return Some(TableAlignment::Right);
+            }
+
+            return Some(TableAlignment::Left);
         })
-    {
+        .collect::<Option<Vec<_>>>();
+
+    let Some(alignment) = alignment else {
         lines.push(header_marker_line);
         return Ok(line);
-    }
+    };
 
     let mut table_rows: Vec<Vec<String>> = Vec::default();
     table_rows.push(row);
@@ -135,12 +173,12 @@ fn as_table_block(line: String, lines: &mut Vec<String>) -> Result<String, Markd
     while let Some(next_line) = lines.pop() {
         if !next_line.starts_with("|") || !next_line.ends_with("|") {
             lines.push(next_line);
-            return Err(MarkdownBlock::Table(table_rows));
+            return Err(MarkdownBlock::Table(alignment, table_rows));
         }
 
         if next_line.as_bytes().iter().filter(|&&c| c == b'|').count() != column_count + 1 {
             lines.push(next_line);
-            return Err(MarkdownBlock::Table(table_rows));
+            return Err(MarkdownBlock::Table(alignment, table_rows));
         }
 
         let next_row = next_line
@@ -152,7 +190,7 @@ fn as_table_block(line: String, lines: &mut Vec<String>) -> Result<String, Markd
         table_rows.push(next_row);
     }
 
-    Err(MarkdownBlock::Table(table_rows))
+    Err(MarkdownBlock::Table(alignment, table_rows))
 }
 
 fn as_horizontal_rule(line: String) -> Result<String, MarkdownBlock> {
