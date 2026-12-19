@@ -4,12 +4,30 @@ mod table;
 
 use dioxus::prelude::*;
 use dioxus_free_icons::Icon;
+use dioxus_free_icons::icons::md_action_icons::MdCode;
 use dioxus_free_icons::icons::md_toggle_icons::{MdCheckBox, MdCheckBoxOutlineBlank};
 pub use heading::*;
 pub use span::*;
 pub use table::*;
 
 use crate::markdown::{MarkdownBlock, ParsedBlock, parse_markdown};
+
+#[component]
+pub fn MarkdownCodeBlock(language: Option<String>, code: String) -> Element {
+    rsx! {
+        div { class: "markdown-code rounded-sm p-2 bg-view-foregroundnormal/10",
+            div { class: "markdown-code-header flex items-center gap-2 text-sm text-view-foregroundinactive",
+                Icon { icon: MdCode }
+                if let Some(language) = language {
+                    span { "{language}" }
+                }
+            }
+            pre { class: "overflow-x-auto",
+                code { "{code}" }
+            }
+        }
+    }
+}
 
 #[component]
 pub fn Markdown(
@@ -64,10 +82,8 @@ fn render_group(group: &[ParsedBlock], depth: usize) -> Element {
         Table(alignment, table) => {
             rsx! { TableBlock { table: table.clone(),alignment: alignment.clone() } }
         }
-        CodeBlock(lines) => rsx! {
-            pre { class: "rounded-sm p-2 bg-view-foregroundnormal/10 overflow-x-auto",
-                code { {lines.join("\n")} }
-            }
+        CodeBlock(language, lines) => rsx! {
+            MarkdownCodeBlock { language: language.clone(), code: lines.join("\n") }
         },
         CheckBox(checked, text) => rsx! {
             p {

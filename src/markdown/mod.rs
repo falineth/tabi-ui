@@ -52,10 +52,23 @@ mod tests {
         assert!(matches!(blocks[1].block, MarkdownBlock::Table(_, _)));
         assert_eq!(
             blocks[2].block,
-            MarkdownBlock::CodeBlock(vec!["# literal".into()])
+            MarkdownBlock::CodeBlock(Some("md".into()), vec!["# literal".into()])
         );
         assert_eq!(blocks[3].block, MarkdownBlock::BlankLine());
         assert_eq!(parse_markdown("")[0].lines, 0..1);
+    }
+
+    #[test]
+    fn extracts_only_the_language_and_preserves_literal_code() {
+        let blocks = parse_markdown("  ```c++\n  int x;\n```\n```\nopen");
+        assert_eq!(
+            blocks[0].block,
+            MarkdownBlock::CodeBlock(Some("c++".into()), vec!["  int x;".into()])
+        );
+        assert_eq!(
+            blocks[1].block,
+            MarkdownBlock::CodeBlock(None, vec!["open".into()])
+        );
     }
 
     #[test]
