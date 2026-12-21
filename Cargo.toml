@@ -36,7 +36,7 @@ web-sys = { version = "=0.3.99", features = [
 ], optional = true }
 js-sys = { version = "=0.3.99", optional = true }
 rfd = { version = "0.17.2", default-features = false, features = ["xdg-portal"], optional = true }
-tokio = { version = "=1.54.1", features = ["time"], optional = true }
+tokio = { version = "=1.54.2", features = ["time"], optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 dbus-tokio = { version = "=0.7.6", optional = true }
