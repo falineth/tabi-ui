@@ -23,7 +23,7 @@ pub enum MarkdownBlock {
     Heading(u8, String),
     BlankLine(),
     HorizontalRule(),
-    CheckBox(bool, String),
+    CheckBox(bool, String, String),
     UnorderedListItem(String, String),
     OrderedListItem(String, String),
     BlockQuote(String),
@@ -34,7 +34,7 @@ pub enum MarkdownBlock {
 
 pub fn read_next_block(line: String, lines: &mut Vec<String>) -> MarkdownBlock {
     as_blank_line(line)
-        .or_else(as_checkbox)
+        .or_else(|line| as_checkbox(line, lines))
         .or_else(|line| as_unordered_list(line, lines))
         .or_else(|line| as_heading_block(line, lines))
         .or_else(|line| as_table_block(line, lines))
@@ -202,31 +202,36 @@ fn as_horizontal_rule(line: String) -> Result<MarkdownBlock, String> {
     Err(line)
 }
 
-fn as_checkbox(line: String) -> Result<MarkdownBlock, String> {
-    let no_indenting = line.trim_start();
+fn as_checkbox(line: String, lines: &mut Vec<String>) -> Result<MarkdownBlock, String> {
+    let trimmed = line.trim_start();
 
-    if no_indenting == "- [ ]" {
-        return Ok(MarkdownBlock::CheckBox(false, String::default()));
-    }
+    let (checked, rest) = {
+        if let Some(rest) = trimmed.strip_prefix("- [ ]") {
+            (false, rest)
+        } else if let Some(rest) = trimmed
+            .strip_prefix("- [x]")
+            .or_else(|| trimmed.strip_prefix("- [X]"))
+        {
+            (true, rest)
+        } else {
+            return Err(line);
+        }
+    };
 
-    if let Some(text) = no_indenting.strip_prefix("- [ ] ") {
-        return Ok(MarkdownBlock::CheckBox(false, text.to_string()));
-    }
+    let text = match rest.strip_prefix(' ') {
+        Some(text) => text,
+        None if rest.is_empty() => "",
+        None => return Err(line),
+    };
 
-    if matches!(no_indenting, "- [x]" | "- [X]") {
-        return Ok(MarkdownBlock::CheckBox(true, String::default()));
-    }
-
-    if let Some(text) = no_indenting.strip_prefix("- [x] ") {
-        return Ok(MarkdownBlock::CheckBox(true, text.to_string()));
-    }
-
-    if let Some(text) = no_indenting.strip_prefix("- [X] ") {
-        return Ok(MarkdownBlock::CheckBox(true, text.to_string()));
-    }
-
-    return Err(line);
+    Ok(MarkdownBlock::CheckBox(
+        checked,
+        text.to_string(),
+        unordered_continuation(&line, lines),
+    ))
 }
+
+// The bullet and following space set the indentation, even for a checkbox.
 
 fn as_unordered_list(line: String, lines: &mut Vec<String>) -> Result<MarkdownBlock, String> {
     let no_indenting = line.trim_start();
@@ -242,45 +247,35 @@ fn as_unordered_list(line: String, lines: &mut Vec<String>) -> Result<MarkdownBl
         .strip_prefix("- ")
         .or_else(|| no_indenting.strip_prefix("* "))
     {
-        let mut nested_lines = Vec::new();
-
-        let indent_level = line.len() - text.len();
-
-        while let Some(next_line) = lines.pop() {
-            let next_line_start = next_line
-                .as_bytes()
-                .iter()
-                .take(indent_level)
-                .cloned()
-                .collect::<Vec<_>>();
-
-            if next_line_start.len() != indent_level
-                || !next_line_start.iter().all(u8::is_ascii_whitespace)
-            {
-                lines.push(next_line);
-                break;
-            }
-
-            let Ok(next_line_start) = std::str::from_utf8(&next_line_start) else {
-                lines.push(next_line);
-                break;
-            };
-
-            let Some(next_line_content) = next_line.strip_prefix(next_line_start) else {
-                lines.push(next_line);
-                break;
-            };
-
-            nested_lines.push(next_line_content.to_string());
-        }
-
         return Ok(MarkdownBlock::UnorderedListItem(
             text.to_string(),
-            nested_lines.join("\n"),
+            unordered_continuation(&line, lines),
         ));
     }
 
     Err(line)
+}
+
+fn unordered_continuation(line: &str, lines: &mut Vec<String>) -> String {
+    let indent = line.len() - line.trim_start().len() + 2;
+
+    let mut nested_lines = Vec::new();
+
+    while let Some(next) = lines.last() {
+        let Some((prefix, content)) = next.split_at_checked(indent) else {
+            break;
+        };
+
+        if !prefix.as_bytes().iter().all(u8::is_ascii_whitespace) {
+            break;
+        }
+
+        nested_lines.push(content.to_string());
+
+        lines.pop();
+    }
+
+    nested_lines.join("\n")
 }
 
 fn as_ordered_list(line: String, lines: &mut Vec<String>) -> Result<MarkdownBlock, String> {
