@@ -3,12 +3,18 @@ updates:
   - package-ecosystem: "cargo"
     directory: "/"
     schedule:
-      cooldown: 7
+      interval: "daily"
+    cooldown:
+      default-days: 7
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
-      cooldown: 7
+      interval: "daily"
+    cooldown:
+      default-days: 7
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      cooldown: 7
+      interval: "daily"
+    cooldown:
+      default-days: 7
