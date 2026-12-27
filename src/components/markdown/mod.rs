@@ -85,7 +85,7 @@ fn render_group(group: &[ParsedBlock], depth: usize) -> Element {
         CodeBlock(language, lines) => rsx! {
             MarkdownCodeBlock { language: language.clone(), code: lines.join("\n") }
         },
-        CheckBox(checked, text) => rsx! {
+        CheckBox(checked, text, nested) => rsx! {
             p {
                 if *checked {
                     Icon {
@@ -99,6 +99,9 @@ fn render_group(group: &[ParsedBlock], depth: usize) -> Element {
                     }
                 }
                 MarkdownSpan { text: text.clone() }
+            }
+            if !nested.is_empty() {
+                div { class: "pl-5", {render_document(nested, depth + 1)} }
             }
         },
         OrderedListItem(..) => rsx! {

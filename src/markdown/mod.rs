@@ -78,10 +78,49 @@ mod tests {
         assert_eq!(blocks[0].lines, 0..3);
         assert_eq!(
             blocks[0].block,
-            MarkdownBlock::OrderedListItem("first".into(), "\n - child".into())
+            MarkdownBlock::OrderedListItem("first".into(), "\n- child".into())
         );
         assert_eq!(blocks[1].lines, 3..4);
         assert_eq!(blocks[2].lines, 4..6);
         assert_eq!(blocks[3].lines, 6..8);
+    }
+
+    #[test]
+    fn checkboxes_preserve_nested_markdown_and_stop_at_siblings() {
+        use MarkdownBlock::*;
+        let blocks = parse_markdown(
+            "- [ ] task\n  notes\n  - [X] child\n    1. step\n  - bullet\n- [x]\n  done\nafter",
+        );
+        let nested = "notes\n- [X] child\n  1. step\n- bullet";
+        assert_eq!(blocks[0].lines, 0..5);
+        assert_eq!(
+            blocks[0].block,
+            CheckBox(false, "task".into(), nested.into())
+        );
+        let children = parse_markdown(nested);
+        assert_eq!(
+            children[1].block,
+            CheckBox(true, "child".into(), "1. step".into())
+        );
+        assert_eq!(
+            children[2].block,
+            UnorderedListItem("bullet".into(), "".into())
+        );
+        assert_eq!(blocks[1].lines, 5..7);
+        assert_eq!(blocks[1].block, CheckBox(true, "".into(), "done".into()));
+        assert_eq!(blocks[2].block, Paragraph("after".into()));
+    }
+
+    #[test]
+    fn checkbox_indentation_is_relative_to_the_bullet() {
+        let blocks = parse_markdown("  - [ ]\n    child\n  - [x]missing space");
+        assert_eq!(
+            blocks[0].block,
+            MarkdownBlock::CheckBox(false, "".into(), "child".into())
+        );
+        assert_eq!(
+            blocks[1].block,
+            MarkdownBlock::UnorderedListItem("[x]missing space".into(), "".into())
+        );
     }
 }
